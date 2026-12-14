@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="generator" content="Asciidoctor 2.0.20">
 <meta name="author" content="Emmanuel Bernard, Clement Escoffier, Antonio Goncalves, Aurea Munoz Hernandez, Georgios Andrianakis, Holly Cummins, George Gastaldi">
-<title>Quarkus Super-Heroes Workshop: 2026-11-16 Quarkus 3.40.0</title>
+<title>Quarkus Super-Heroes Workshop: 2026-12-14 Quarkus 3.40.0</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Open+Sans:300,300italic,400,400italic,600,600italic%7CNoto+Serif:400,400italic,700,700italic%7CDroid+Sans+Mono:400,700">
 <style>
 /*! Asciidoctor default stylesheet | MIT License | https://asciidoctor.org */
@@ -583,7 +583,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 </head>
 <body class="book toc2 toc-left">
 <div id="header">
-<h1>Quarkus Super-Heroes Workshop: 2026-11-16 Quarkus 3.40.0</h1>
+<h1>Quarkus Super-Heroes Workshop: 2026-12-14 Quarkus 3.40.0</h1>
 <div class="details">
 <span id="author" class="author">Emmanuel Bernard</span><br>
 <span id="author2" class="author">Clement Escoffier</span><br>
@@ -5523,7 +5523,7 @@ quarkus.http.port=8083
 quarkus.banner.path=banner.txt
 
 # drop and create the database at startup (use `update` to only update the schema)
-quarkus.hibernate-orm.database.generation=drop-and-create
+quarkus.hibernate-orm.schema-management.strategy=drop-and-create
 
 %prod.quarkus.datasource.username=superman
 %prod.quarkus.datasource.password=superman
@@ -6593,7 +6593,7 @@ quarkus.http.port=8082
 quarkus.banner.path=banner.txt
 
 ## drop and create the database at startup (use `update` to only update the schema)
-quarkus.hibernate-orm.database.generation=drop-and-create
+quarkus.hibernate-orm.schema-management.strategy=drop-and-create
 
 ## Logging configuration
 quarkus.log.console.enable=true
@@ -6607,7 +6607,7 @@ quarkus.log.console.level=DEBUG
 %prod.quarkus.datasource.password=superfight
 %prod.quarkus.hibernate-orm.sql-load-script=import.sql
 %prod.quarkus.log.console.level=INFO
-%prod.quarkus.hibernate-orm.database.generation=update
+%prod.quarkus.hibernate-orm.schema-management.strategy=update
 
 
 
@@ -8455,7 +8455,10 @@ This allows you to build a native executable just by invoking <code>./mvnw packa
     <span class="tag">&lt;/activation&gt;</span>
     <span class="tag">&lt;properties&gt;</span>
         <span class="tag">&lt;skipITs&gt;</span>false<span class="tag">&lt;/skipITs&gt;</span>
-        <span class="tag">&lt;quarkus.package.type&gt;</span>native<span class="tag">&lt;/quarkus.package.type&gt;</span>
+        <span class="tag">&lt;quarkus.native.enabled&gt;</span>true<span class="tag">&lt;/quarkus.native.enabled&gt;</span>
+        <span class="comment">&lt;!-- The native builder images (Mandrel/GraalVM) only support up to JDK 25 --&gt;</span>
+        <span class="tag">&lt;maven.compiler.release&gt;</span>25<span class="tag">&lt;/maven.compiler.release&gt;</span>
+        <span class="tag">&lt;quarkus.package.jar.enabled&gt;</span>false<span class="tag">&lt;/quarkus.package.jar.enabled&gt;</span>
     <span class="tag">&lt;/properties&gt;</span>
 <span class="tag">&lt;/profile&gt;</span></code></pre>
 </div>
@@ -11494,7 +11497,7 @@ This infrastructure starts all these services, so you don&#8217;t have to worry 
 </div>
 </div>
 <footer>
-    <div>Last updated 2026-11-16</div>
+    <div>Last updated 2026-12-14</div>
     <div><i class="far fa-comments"></i>Need help? Join the <a
         href="https://quarkusio.zulipchat.com/#narrow/stream/402952-workshops">
         Zulip workshop chat</a>
