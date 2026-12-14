@@ -1,9 +1,7 @@
 package io.quarkus.workshop.superheroes.ui;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
-
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
@@ -29,7 +27,7 @@ public class EnvResource {
     @GET
     @Produces(APPLICATION_JSON)
     @Path("/env.js")
-    public String getConfig() throws JsonProcessingException {
+    public String getConfig() {
         Config config = new Config(url,
             calculateApiBaseUrl);
         // We could just return the Config object, but that would be json, and we want a
