@@ -6,16 +6,41 @@ on:
       - main
   pull_request:
 
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+env:
+  # Shared by every job that sets up a JDK, so the Maven and Gradle builds always test the same one.
+  JAVA_VERSION: 26
+  # The two places the artifact gets served put it at different depths, so the prefix depends on
+  # which one this run is feeding:
+  #
+  #   pull_request -> the surge preview, which unpacks the artifact at its document root, so the
+  #                   pages end up at https://quarkus-workshops-pr-N-preview.surge.sh/super-heroes
+  #   push to main -> github pages, which serves the repository under its own name, so the pages
+  #                   end up at https://quarkusio.github.io/quarkus-workshops/super-heroes (and
+  #                   https://quarkus.io/quarkus-workshops/super-heroes)
+  #
+  # The two never share a build: the deploy job below only runs for a push to main, and preview.yml
+  # only runs for a workflow_run whose event was pull_request. Deciding here rather than in
+  # preview.yml is deliberate - preview.yml is triggered by workflow_run, so github always runs the
+  # copy on the default branch and a change to it in a pull request has no effect on that pull
+  # request's own preview.
+  SITE_PATH: ${{ github.event_name == 'pull_request' && '/super-heroes' || '/quarkus-workshops/super-heroes' }}
+
 jobs:
-  build_java17:
+  build_java:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Install JDK 17
+      - name: Install JDK ${{ env.JAVA_VERSION }}
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 17
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
  
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -24,6 +49,19 @@ jobs:
 
       - name: Microservices build with Maven
         run: mvn -B install --file quarkus-workshop-super-heroes/pom.xml
+      - name: Report microservices test results
+        if: always()
+        uses: ./.github/actions/test-reporter
+        with:
+          report-path: quarkus-workshop-super-heroes
+          report-name: 'Microservices Test Results'
+      - name: Upload microservices test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: microservices-test-results
+          path: '**/target/surefire-reports/TEST-*.xml'
+          retention-days: 7
       - name: Native build with Maven
         run: mvn -B install --file quarkus-workshop-super-heroes/pom.xml -Pnative -Dquarkus.native.container-build=true -DskipITs -pl '!:rest-narration,!:extension-version'
   docs:
@@ -33,78 +71,148 @@ jobs:
         os: [ "all","linux","mac","windows" ]
     steps:
       - uses: actions/checkout@v7
-      - name: Install JDK 17
+      - name: Install JDK ${{ env.JAVA_VERSION }}
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 17
-      - name: Site generation
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+      - name: Site generation prep
         run: |
           sudo apt-get install graphviz
-          
-          export BASE_URL=`curl -Ls -o /dev/null -w %{url_effective} -I ${GITHUB_REPOSITORY_OWNER}.github.io`
-
-          cd quarkus-workshop-super-heroes/docs      
-          mvn package -Dos=${{ matrix.os }}
+          BASE_URL=`curl -Ls -o /dev/null -w %{url_effective} -I ${GITHUB_REPOSITORY_OWNER}.github.io`
+          echo "BASE_URL=$BASE_URL" >> $GITHUB_ENV
+      - name: Build and test site
+        env:
+          # Explicitly set GitHub variables for Maven to resolve ${env.*} expressions.
+          # While GitHub Actions provides these as default env vars, explicitly setting
+          # them ensures they're available to the Maven subprocess.
+          GITHUB_SERVER_URL: ${{ github.server_url }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_REF: ${{ github.ref }}
+        run: |
+          cd quarkus-workshop-super-heroes/docs
+          # verify, not package: the site is written by quarkus:run at pre-integration-test and
+          # the documentation tests are failsafe ITs that assert against it
+          mvn -B verify -Dos=${{ matrix.os }} -Dfull -Ddocs.site-path="$SITE_PATH" -Dqrcode.url="${BASE_URL}${SITE_PATH}/"
+      - name: Report site build test results
+        if: always()
+        uses: ./.github/actions/test-reporter
+        with:
+          report-path: quarkus-workshop-super-heroes/docs/target/failsafe-reports
+          report-name: 'Site Build Test Results (${{ matrix.os }})'
       - name: Publishing fragment
         uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.os }}-fragments
-          path: ./quarkus-workshop-super-heroes/docs/target/generated-asciidoc
+          path: ./quarkus-workshop-super-heroes/docs/target/roq/
           if-no-files-found: error
           retention-days: 3
   publication:
-    needs: [ docs, build_java17 ]
+    needs: [ docs ]
     runs-on: ubuntu-latest
     steps:
       - name: Download default site
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: all-fragments
-          path: target/generated-asciidoc
+          path: target/site/super-heroes
           # take the all- package to be the top-level
       - name: Download Linux site
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: linux-fragments
-          path: target/generated-asciidoc/linux
+          path: target/roq/linux
       - name: Download Mac site
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: mac-fragments
-          path: target/generated-asciidoc/mac
+          path: target/roq/mac
       - name: Download Windows site
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: windows-fragments
-          path: target/generated-asciidoc/windows
+          path: target/roq/windows
       - name: Site assembly
         run: |
           # aggregate the fragments
-          
+
           # Take just the contents of the variants folders for the other platforms
-          cp -r target/generated-asciidoc/linux/variants/* target/generated-asciidoc/variants
-          cp -r target/generated-asciidoc/mac/variants/* target/generated-asciidoc/variants
-          cp -r target/generated-asciidoc/windows/variants/* target/generated-asciidoc/variants
-          
-          # Move things around to preserve the super-heroes structure
-          mkdir -p target/site/super-heroes
-          cp -R target/generated-asciidoc/* target/site/super-heroes
-          # Move the redirect.html page to the root
-          cp target/generated-asciidoc/redirect.html target/site/index.html
-      - name: Store PR id
-        if: "github.event_name == 'pull_request'"
-        run: echo ${{ github.event.number }} > ./target/site/pr-id.txt
+          mkdir -p target/roq/variants
+          [ -d target/roq/linux/variants ] && cp -r target/roq/linux/variants/* target/site/super-heroes/variants || true
+          [ -d target/roq/mac/variants ] && cp -r target/roq/mac/variants/* target/site/super-heroes/variants || true
+          [ -d target/roq/windows/variants ] && cp -r target/roq/windows/variants/* target/site/super-heroes/variants || true
+
+      - name: Create thumbnails
+        run: |
+          # https://quarkus.io/workshops/ (_data/workshops.yaml in quarkusio/quarkusio.github.io) uses
+          # these as the workshop's thumbnail, so their names must not change. The diagram renders are
+          # named after their variant, so publish the base intro diagram under stable names. 
+          cd target/site/super-heroes/images
+          cp 0-introduction-physical-architecture-base.png workshop-thumbnail-light.png
+          cp 0-introduction-physical-architecture-base-dark.png workshop-thumbnail-dark.png
+
       - name: Publishing directory for PR preview
-        if: "github.event_name == 'pull_request'"
         uses: actions/upload-artifact@v7
         with:
           name: site
           path: ./target/site
           retention-days: 3
-      - name: Publication
-        if: "github.ref_name == 'main' && (github.event_name == 'push' || github.event_name == 'schedule')"
-        uses: peaceiris/actions-gh-pages@v4
+  test-docs:
+    needs: [ publication ]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v6
         with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./target/site
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+      - name: Download assembled site
+        uses: actions/download-artifact@v8
+        with:
+          name: site
+          path: target/site
+      - name: Run documentation tests
+        run: |
+          cd quarkus-workshop-super-heroes/docs
+          # -Dtesty skips the site build so the ITs run against the already-assembled site.
+          # -Dvariants.complete says every matrix shard's variants have been merged in, so
+          # AssemblySmokeIT checks every OS and fails on a missing variant instead of skipping.
+          # -Ddocs.site-path has to match what the site was generated with, or SiteServer serves it at
+          # the document root and every asset url in it misses.
+          mvn -B verify -Dtesty -Ddocs.base.path=../../target/site/super-heroes -Dvariants.complete=true -Ddocs.site-path="$SITE_PATH"
+      - name: Report documentation test results
+        if: always()
+        uses: ./.github/actions/test-reporter
+        with:
+          report-path: quarkus-workshop-super-heroes/docs/target/failsafe-reports
+          report-name: 'Documentation Test Results'
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: quarkus-workshop-super-heroes/docs/target/failsafe-reports
+          retention-days: 7
+  deploy:
+    if: "github.ref_name == 'main' && (github.event_name == 'push' || github.event_name == 'schedule')"
+    needs: [ publication, test-docs, build_java ]
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Download Built site
+        uses: actions/download-artifact@v8
+        with:
+          name: site
+          path: site
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
