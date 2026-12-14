@@ -1,41 +1,84 @@
 name: Surge PR Preview
 
-on: [disabled]
+on:
+  workflow_run:
+    workflows: [ "Build" ]
+    types:
+      - completed
+    branches-ignore:
+      - "main"
+
+permissions:
+  actions: read
+  pull-requests: write
 
 jobs:
   preview:
     runs-on: ubuntu-latest
     if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
     steps:
-      - name: Download PR Artifact
-        uses: dawidd6/action-download-artifact@v27
-        with:
-          run_id: ${{ github.event.workflow_run.id }}
-          name: site
-      - name: Store PR id as variable
+      - name: Validate and expose PR number
         id: pr
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RAW_PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
+          HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          echo "id=$(<pr-id.txt)" >> $GITHUB_OUTPUT
-          rm -f pr-id.txt
+          # workflow_run.pull_requests is empty for pull requests opened from forks:
+          # look the pull request up from the branch the documentation build ran on instead.
+          if [[ -z "$RAW_PR_NUMBER" ]]; then
+            RAW_PR_NUMBER=$(gh api -X GET "repos/${GITHUB_REPOSITORY}/pulls" \
+              -f state=open -f head="${HEAD_OWNER}:${HEAD_BRANCH}" -f per_page=100 \
+              --jq '.[0].number // empty')
+          fi
+          if [[ -z "$RAW_PR_NUMBER" ]]; then
+            # Closed or merged while the build was running. There is nothing to preview, and no
+            # open pull request to report a failure on, so stop
+            echo "No open pull request for ${HEAD_OWNER}:${HEAD_BRANCH}, so there is nothing to preview."
+            exit 1
+          fi
+          if ! [[ "$RAW_PR_NUMBER" =~ ^[0-9]+$ ]]; then
+            echo "Invalid PR number: $RAW_PR_NUMBER" >&2
+            exit 1
+          fi
+          echo "id=$RAW_PR_NUMBER" >> $GITHUB_OUTPUT
+      - name: Download PR Artifact
+        uses: actions/download-artifact@v8
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.workflow_run.id }}
+          name: site
+      - name: Trim site for preview
+        run: |
+          cd super-heroes/variants
+          rm -rf *os-linux-* *os-windows-*
+          du -sh ..
       - name: Publishing to surge for preview
         id: deploy
-        run: npx surge ./ --domain https://quarkiverse-quarkus-workshops-pr-${{ steps.pr.outputs.id }}-preview.surge.sh --token ${{ secrets.SURGE_TOKEN }}
+        env:
+          PR_ID: ${{ steps.pr.outputs.id }}
+          SURGE_TOKEN: ${{ secrets.SURGE_TOKEN }}
+        run: npx surge@0.23.1 ./ --domain "quarkus-workshops-pr-${PR_ID}-preview.surge.sh" --token "$SURGE_TOKEN"
       - name: Update PR status comment on success
-        uses: actions-cool/maintain-one-comment@v3.3.0
+        uses: quarkusio/action-helpers@main
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+          action: maintain-one-comment
+          github-token: ${{ secrets.GITHUB_TOKEN }}
           body: |
-            🚀 PR Preview ${{ github.sha }} has been successfully built and deployed to https://quarkiverse-quarkus-workshops-pr-${{ steps.pr.outputs.id }}-preview.surge.sh
-            <!-- Sticky Pull Request Comment -->
-          body-include: '<!-- Sticky Pull Request Comment -->'
-          number: ${{ steps.pr.outputs.id }}
+            🚀 PR Preview ${{ github.sha }} has been successfully built and deployed to https://quarkus-workshops-pr-${{ steps.pr.outputs.id }}-preview.surge.sh/super-heroes. Note that the path depth is different from the live deploy, so some issues may not turn up in the preview. Also note that in order to limit the site size, not all variants are deployed.
+          body-marker: '<!-- Sticky Pull Request Comment -->'
+          pr-number: ${{ steps.pr.outputs.id }}
+      # Only once there is a pull request to comment on: with an empty pr-number this step fails
+      # too, so a job that had already failed reported a second, more confusing failure.
       - name: Update PR status comment on failure
-        if: ${{ failure() }}
-        uses: actions-cool/maintain-one-comment@v3.3.0
+        uses: quarkusio/action-helpers@main
+        if: ${{ failure() && steps.pr.outputs.id != '' }}
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+          action: maintain-one-comment
+          github-token: ${{ secrets.GITHUB_TOKEN }}
           body: |
-            😭 Deploy PR Preview failed.
-            <!-- Sticky Pull Request Comment -->
-          body-include: '<!-- Sticky Pull Request Comment -->'
-          number: ${{ steps.pr.outputs.id }}
+            😭 Deploy PR Preview failed. [See the run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}) for what went wrong.
+          body-marker: '<!-- Sticky Pull Request Comment -->'
+          pr-number: ${{ steps.pr.outputs.id }}

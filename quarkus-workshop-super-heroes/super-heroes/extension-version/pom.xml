@@ -14,10 +14,11 @@
   <properties>
     <compiler-plugin.version>3.16.0</compiler-plugin.version>
     <failsafe-plugin.version>${surefire-plugin.version}</failsafe-plugin.version>
-    <maven.compiler.release>11</maven.compiler.release>
+    <!-- 25, not 26: its runtime classes go into the native images of the apps using it, and the native builders only support JDK 25 -->
+    <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-    <quarkus.version>3.40.1</quarkus.version>
+    <quarkus.version>4.0.2</quarkus.version>
     <surefire-plugin.version>3.6.0</surefire-plugin.version>
   </properties>
   <dependencyManagement>

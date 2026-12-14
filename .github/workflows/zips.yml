@@ -7,36 +7,39 @@ on:
     paths-ignore:
       - 'quarkus-workshop-super-heroes/docs/**'
       - 'quarkus-workshop-super-heroes/dist/**'
+
+env:
+  # Shared by every job that sets up a JDK, so the Maven and Gradle builds always test the same one.
+  JAVA_VERSION: 26
 jobs:
-  build_java17:
+  build_java:
     runs-on: ubuntu-latest
     concurrency: zip-generation
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - name: Install JDK 17
+      - name: Install JDK ${{ env.JAVA_VERSION }}
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 17
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+
       - name: Microservices build with Maven
         run: mvn -B install --file quarkus-workshop-super-heroes/pom.xml
       - name: Native build with Maven
         run: mvn -B install --file quarkus-workshop-super-heroes/pom.xml -Pnative -Dquarkus.native.container-build=true -DskipITs -pl '!:rest-narration,!:extension-version'
   publication:
-    needs: [ build_java17 ]
+    needs: [ build_java ]
     runs-on: ubuntu-latest
     concurrency: zip-generation
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - name: Install JDK 17
+      - name: Install JDK ${{ env.JAVA_VERSION }}
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 17
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
       - name: Generate zips
         run: |
           cd quarkus-workshop-super-heroes/

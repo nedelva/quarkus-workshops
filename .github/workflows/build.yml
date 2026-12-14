@@ -6,17 +6,25 @@ on:
       - main
   pull_request:
 
+permissions:
+  contents: read
+
+env:
+  # Shared by every job that sets up a JDK, so the Maven builds always test the same one.
+  JAVA_VERSION: 26
+
 jobs:
-  build_java17:
+  build_java:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Install JDK 17
+      - name: Install JDK ${{ env.JAVA_VERSION }}
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 17
- 
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
@@ -24,8 +32,23 @@ jobs:
 
       - name: Microservices build with Maven
         run: mvn -B install --file quarkus-workshop-super-heroes/pom.xml
+      - name: Report microservices test results
+        if: always()
+        uses: ./.github/actions/test-reporter
+        with:
+          report-path: quarkus-workshop-super-heroes
+          report-name: 'Microservices Test Results'
+      - name: Upload microservices test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: microservices-test-results
+          path: '**/target/surefire-reports/TEST-*.xml'
+          retention-days: 7
       - name: Native build with Maven
-        run: mvn -B install --file quarkus-workshop-super-heroes/pom.xml -Pnative -Dquarkus.native.container-build=true -DskipITs -pl '!:rest-narration,!:extension-version'
+        # clean: the native profile compiles for JDK 25 (the newest the native builders support),
+        # so the JDK 26 classes left by the previous step must not be reused
+        run: mvn -B clean install --file quarkus-workshop-super-heroes/pom.xml -Pnative -Dquarkus.native.container-build=true -DskipITs -pl '!:rest-narration,!:extension-version'
   docs:
     runs-on: ubuntu-latest
     strategy:
@@ -33,19 +56,19 @@ jobs:
         os: [ "all","linux","mac","windows" ]
     steps:
       - uses: actions/checkout@v7
-      - name: Install JDK 17
+      - name: Install JDK ${{ env.JAVA_VERSION }}
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 17
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
       - name: Site generation
         run: |
           sudo apt-get install graphviz
-          
+          # The docs pom reads ${env.BASE_URL} for the QR code and issue links
           export BASE_URL=`curl -Ls -o /dev/null -w %{url_effective} -I ${GITHUB_REPOSITORY_OWNER}.github.io`
-
-          cd quarkus-workshop-super-heroes/docs      
-          mvn package -Dos=${{ matrix.os }}
+          cd quarkus-workshop-super-heroes/docs
+          mvn -B package -Dos=${{ matrix.os }}
       - name: Publishing fragment
         uses: actions/upload-artifact@v7
         with:
@@ -54,57 +77,65 @@ jobs:
           if-no-files-found: error
           retention-days: 3
   publication:
-    needs: [ docs, build_java17 ]
+    needs: [ docs ]
     runs-on: ubuntu-latest
     steps:
       - name: Download default site
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: all-fragments
           path: target/generated-asciidoc
           # take the all- package to be the top-level
       - name: Download Linux site
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: linux-fragments
           path: target/generated-asciidoc/linux
       - name: Download Mac site
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: mac-fragments
           path: target/generated-asciidoc/mac
       - name: Download Windows site
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: windows-fragments
           path: target/generated-asciidoc/windows
       - name: Site assembly
         run: |
-          # aggregate the fragments
-          
           # Take just the contents of the variants folders for the other platforms
           cp -r target/generated-asciidoc/linux/variants/* target/generated-asciidoc/variants
           cp -r target/generated-asciidoc/mac/variants/* target/generated-asciidoc/variants
           cp -r target/generated-asciidoc/windows/variants/* target/generated-asciidoc/variants
-          
+          rm -rf target/generated-asciidoc/linux target/generated-asciidoc/mac target/generated-asciidoc/windows
+
           # Move things around to preserve the super-heroes structure
           mkdir -p target/site/super-heroes
           cp -R target/generated-asciidoc/* target/site/super-heroes
           # Move the redirect.html page to the root
           cp target/generated-asciidoc/redirect.html target/site/index.html
-      - name: Store PR id
-        if: "github.event_name == 'pull_request'"
-        run: echo ${{ github.event.number }} > ./target/site/pr-id.txt
-      - name: Publishing directory for PR preview
-        if: "github.event_name == 'pull_request'"
+      - name: Publishing site
+        # Used by preview.yml for pull requests and by the deploy job below for main
         uses: actions/upload-artifact@v7
         with:
           name: site
           path: ./target/site
           retention-days: 3
+  deploy:
+    if: "github.ref_name == 'main' && (github.event_name == 'push' || github.event_name == 'schedule')"
+    needs: [ publication, build_java ]
+    runs-on: ubuntu-latest
+    permissions:
+      # GitHub Pages is served from the gh-pages branch, so publishing means pushing to it
+      contents: write
+    steps:
+      - name: Download built site
+        uses: actions/download-artifact@v8
+        with:
+          name: site
+          path: site
       - name: Publication
-        if: "github.ref_name == 'main' && (github.event_name == 'push' || github.event_name == 'schedule')"
         uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./target/site
+          publish_dir: ./site
