@@ -140,6 +140,8 @@
       <properties>
         <skipITs>false</skipITs>
         <quarkus.native.enabled>true</quarkus.native.enabled>
+        <!-- The native builder images (Mandrel/GraalVM) only support up to JDK 25 -->
+        <maven.compiler.release>25</maven.compiler.release>
         <quarkus.package.jar.enabled>false</quarkus.package.jar.enabled>
       </properties>
     </profile>
