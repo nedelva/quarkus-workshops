@@ -209,10 +209,12 @@ The default build will take around 50m.
                             <resources>
                                 <resource>
                                     <directory>${project.basedir}/src/docs/asciidoc</directory>
-                                    <include>assets/**</include>
-                                    <include>images/**</include>
-                                    <!-- And add in the html configurator to the top-level -->
-                                    <include>*html</include>
+                                    <includes>
+                                        <include>assets/**</include>
+                                        <include>images/**</include>
+                                        <!-- And add in the html configurator to the top-level -->
+                                        <include>*html</include>
+                                    </includes>
                                 </resource>
                             </resources>
                             <attributes>
@@ -296,7 +298,9 @@ The default build will take around 50m.
                                         <resources>
                                             <resource>
                                                 <directory>src/</directory>
-                                                <exclude>**</exclude>
+                                                <excludes>
+                                                    <exclude>**</exclude>
+                                                </excludes>
                                             </resource>
                                         </resources>
                                     </configuration>
