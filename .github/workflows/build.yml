@@ -12,7 +12,7 @@ permissions:
 env:
   # Shared by every job that sets up a JDK, so the Maven builds always test the same one.
   JAVA_VERSION: 26
-  MAVEN_OPTS: "-Xmx2g"
+  MAVEN_OPTS: "-Xmx4g"
 
 jobs:
   build_java:
