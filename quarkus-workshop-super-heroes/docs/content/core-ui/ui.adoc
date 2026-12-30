@@ -1,0 +1,162 @@
+[[ui]]
+= User Interface
+
+Now that we have the three main microservices, time to have a decent user interface to start fighting.
+The purpose of this workshop is not to develop a web interface and learn _yet another web framework_.
+This time you will just execute another Quarkus instance with an already React application.
+We will be using https://quarkiverse.github.io/quarkiverse-docs/quarkus-quinoa/dev/[Quinoa]
+to handle building and serving the React application.
+
+== Quinoa?
+
+https://quarkus.io/extensions/io.quarkiverse.quinoa/quarkus-quinoa[Quinoa] is a Quarkus extension which eases the development of single page apps or web components.
+It lets you live code the backend and frontend together with close to no configuration.
+It also helps with both packaging and serving, and if you want it to, abstracts away `npm`.
+
+When enabled in development mode, Quinoa will start the UI live coding server provided by the target framework and forward relevant requests to it.
+In production mode, Quinoa will run the build and process the generated files to serve them at runtime.
+
+Quinoa is framework-agnostic, and works with React, Angular, Vue, Lit, and others, alongside other Quarkus services (REST, GraphQL, Security, Events, etc).
+
+== The Web Application
+
+Navigate to the `super-heroes/ui-super-heroes` directory.
+It contains the code of the application.
+
+ifdef::use-no-zip[]
+[TIP]
+.Working without the zip
+====
+Unlike the other pieces, the React front end is far too large to paste in here, so if downloading the zip isn't an option for you, copy the `ui-super-heroes` directory from source control instead.
+
+The whole workshop lives at {github-url}.
+You can browse to `quarkus-workshop-super-heroes/super-heroes/ui-super-heroes` and download that directory, or clone the repository and copy it into your `super-heroes` directory:
+
+[source,shell,subs="attributes+"]
+----
+git clone {github-repo}.git
+cp -r quarkus-workshops/quarkus-workshop-super-heroes/super-heroes/ui-super-heroes super-heroes/
+----
+
+If Git access is also restricted in your environment, ask a workshop facilitator for a copy of the `ui-super-heroes` directory.
+====
+endif::use-no-zip[]
+
+The React application is in `src/main/webui`.
+Being a React application, you will find a `package.json` file which defines all the needed dependencies.
+All the React code (graphical components, model, services) is located under `src/main/webui/src/app`.
+
+=== Running the Web Application
+
+We don't need to worry too much about the React code.
+
+ifdef::use-locked-down[]
+==== Installing the Node dependencies
+
+Quinoa can download and manage a local copy of Node.js for you, but this workshop disables that behaviour (`quarkus.quinoa.package-manager-install=false` in the `application.properties`) so that it works in locked-down environments where downloads from `nodejs.org` are blocked and where you are expected to use your organisation's own npm registry.
+
+This means you need to install the Node dependencies yourself before starting the application.
+
+[example, role="cta"]
+--
+First, make sure https://nodejs.org/[Node.js] (which includes `npm`) is installed and available on your `PATH`. You can check with:
+
+[source,shell]
+----
+node --version
+npm --version
+----
+
+Then, from the `ui-super-heroes` directory, download the Node dependencies into `src/main/webui/node_modules`:
+
+[source,shell]
+----
+npm --prefix src/main/webui install
+----
+--
+
+TIP: If your organisation provides its own npm registry, configure it (for example in an `.npmrc` file or via `npm config set registry`) before running the install so that the dependencies are fetched from the approved source.
+
+Once the dependencies are present, Quinoa will use them (and your system `npm`) rather than trying to download Node.js itself.
+endif::use-locked-down[]
+
+[example, role="cta"]
+--
+From the `ui-super-heroes`
+directory, start the web application:
+--
+
+ifdef::use-maven[]
+[.tab-maven]
+--
+[source,shell]
+----
+./mvnw quarkus:dev
+----
+--
+endif::use-maven[]
+ifdef::use-gradle[]
+[.tab-gradle]
+--
+[source,shell]
+----
+./gradlew quarkusDev
+----
+--
+endif::use-gradle[]
+
+[example, role="cta"]
+--
+Be sure you have the hero, villain and fights microservices running (dev mode is enough).
+--
+
+ifndef::use-locked-down[]
+If you don't have Node installed, Quinoa will install it during the start process (under the `.quinoa` directory).
+
+----
+INFO  [com.git.eir.mav.plu.fro.lib.NodeInstaller] (build-40) Installing node version v16.16.0
+INFO  [com.git.eir.mav.plu.fro.lib.NodeInstaller] (build-40) Extracting NPM
+INFO  [com.git.eir.mav.plu.fro.lib.NodeInstaller] (build-40) Installed node locally.
+----
+endif::use-locked-down[]
+
+You should see console output like the following
+
+[source,shell,subs="attributes+"]
+----
+2023-05-18 14:22:02,745 INFO  [io.qua.qui.dep.ForwardedDevProcessor] (build-5) Quinoa package manager live coding is up and running on port: 3000 (in 18118ms)
+2023-05-18 14:22:02,749 INFO  [io.qua.qui.dep.ForwardedDevProcessor] (build-40) Quinoa is forwarding unhandled requests to port: 3000
+__  ____  __  _____   ___  __ ____  ______
+ --/ __ \/ / / / _ | / _ \/ //_/ / / / __/
+ -/ /_/ / /_/ / __ |/ , _/ ,< / /_/ /\ \
+--\___\_\____/_/ |_/_/|_/_/|_|\____/___/
+2023-05-18 14:22:03,237 INFO  [io.quarkus] (Quarkus Main Thread) ui-super-heroes 1.0.0-SNAPSHOT on JVM (powered by Quarkus {quarkus-version}) started in 24.765s. Listening on: http://localhost:8080
+----
+
+Once the application is started, go to http://localhost:8080 (8080 is the default Quarkus port as we didn't change it in the `application.properties` this time).
+It should display a main web page. There won't be much content yet,
+because we need to fix a few things and add some more implementation.
+
+image::blank-ui.png[]
+
+If you want, you can visit http://localhost:3000 (the usual React port) to confirm that Quinoa is forwarding what's on port 3000 to port 8080.
+The version of the application on http://localhost:3000 will always stay disappointingly blank,
+because it's looking for its config on the wrong port. So don't use that one!
+
+You might want to create a fuller Quarkus BFF for the UI, and use something like https://quarkus.io/guides/stork[Stork] for service discovery.
+However, that's beyond the scope of this workshop!
+
+=== Live coding the UI
+
+Live coding works for the javascript parts of the application, just as it does for the Java ones.
+
+[example, role="cta"]
+--
+Open `src/main/webui/src/app/app.component.html` and edit the text, perhaps by adding 'Hello there' into the welcome message.
+Check localhost:8080, and your new content should appear.
+(It may take a moment or two for the refresh to trigger.)
+
+You can also change the javascript code.
+For example, try updating the text in `src/main/webui/src/app/app.component.ts`.
+--
+

@@ -8,38 +8,35 @@ on:
       - 'quarkus-workshop-super-heroes/docs/**'
       - 'quarkus-workshop-super-heroes/dist/**'
 
-env:
-  # Shared by every job that sets up a JDK, so the Maven and Gradle builds always test the same one.
-  JAVA_VERSION: 26
+permissions:
+  contents: write
+
 jobs:
-  build_java:
+  build_java17:
     runs-on: ubuntu-latest
     concurrency: zip-generation
     steps:
       - uses: actions/checkout@v7
-      - name: Install JDK ${{ env.JAVA_VERSION }}
+      - name: Install JDK 17
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: ${{ env.JAVA_VERSION }}
-          cache: maven
-
+          java-version: 17
       - name: Microservices build with Maven
         run: mvn -B install --file quarkus-workshop-super-heroes/pom.xml
       - name: Native build with Maven
         run: mvn -B install --file quarkus-workshop-super-heroes/pom.xml -Pnative -Dquarkus.native.container-build=true -DskipITs -pl '!:rest-narration,!:extension-version'
   publication:
-    needs: [ build_java ]
+    needs: [ build_java17 ]
     runs-on: ubuntu-latest
     concurrency: zip-generation
     steps:
       - uses: actions/checkout@v7
-      - name: Install JDK ${{ env.JAVA_VERSION }}
+      - name: Install JDK 17
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: ${{ env.JAVA_VERSION }}
-          cache: maven
+          java-version: 17
       - name: Generate zips
         run: |
           cd quarkus-workshop-super-heroes/
@@ -49,5 +46,4 @@ jobs:
           git config --global user.name 'Github Actions'
           git config --global user.email 'ci-action@users.noreply.github.com'
           git commit -am "Automated zip generation"
-          git pull --rebase
           git push

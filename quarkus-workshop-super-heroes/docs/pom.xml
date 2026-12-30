@@ -1,35 +1,21 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- How to use this build file
+
 Run -Dquickly to just generate a default doc with every flag enabled
 Run -Dos=[linux|mac|windows|all] to generate a set of variants for a single OS. That should take around 2-3m.
 The default build will take around 10m.
--->
 
-<!--
-  ~ Licensed to the Apache Software Foundation (ASF) under one or more
-  ~ contributor license agreements.  See the NOTICE file distributed with
-  ~ this work for additional information regarding copyright ownership.
-  ~ The ASF licenses this file to You under the Apache License, Version 2.0
-  ~ (the "License"); you may not use this file except in compliance with
-  ~ the License.  You may obtain a copy of the License at
-  ~
-  ~      http://www.apache.org/licenses/LICENSE-2.0
-  ~
-  ~ Unless required by applicable law or agreed to in writing, software
-  ~ distributed under the License is distributed on an "AS IS" BASIS,
-  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-  ~ See the License for the specific language governing permissions and
-  ~ limitations under the License.
-  -->
-<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
+
+<project xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd"
+         xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>io.quarkus.workshop.super-heroes</groupId>
     <artifactId>docs</artifactId>
     <version>2.0</version>
-    <packaging>pom</packaging>
-    <name>Quarkus Workshop :: Docs</name>
+    <packaging>quarkus</packaging>
+    <name>Quarkus Workshop :: Super-Heroes :: Docs</name>
 
     <properties>
         <version.asciidoctor.maven.plugin>3.2.0</version.asciidoctor.maven.plugin>
@@ -45,6 +31,9 @@ The default build will take around 10m.
         <github.repo>${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}</github.repo>
         <github.url>${github.repo}/tree/${env.GITHUB_REF}/quarkus-workshop-super-heroes</github.url>
         <base.url>${env.BASE_URL}</base.url>
+        <!-- qrcode.url needs a default because it's used at compile time by jbang plugin, before
+             tests run. Override with -Dqrcode.url=... when building for a different base URL. -->
+        <qrcode.url>https://quarkusio.github.io/quarkus-workshops/super-heroes/</qrcode.url>
         <github.issue>${github.repo}/issues</github.issue>
         <!-- Note! Any versions listed here should have a dummy dependency clause so dependabot manages the versions -->
         <quarkus.platform.artifact-id>quarkus-bom</quarkus.platform.artifact-id>
@@ -54,16 +43,54 @@ The default build will take around 10m.
         <quarkus-langchain4j.version>1.9.2</quarkus-langchain4j.version>
         <compiler-plugin.version>3.16.0</compiler-plugin.version>
         <surefire-plugin.version>3.6.0</surefire-plugin.version>
+        <maven.compiler.release>21</maven.compiler.release>
         <exec-plugin.version>3.6.3</exec-plugin.version>
-        <maven.compiler.source>17</maven.compiler.source>
-        <maven.compiler.target>17</maven.compiler.target>
         <maven.build.timestamp.format>yyyy-MM-dd</maven.build.timestamp.format>
-        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <options.files.directory>${project.build.directory}/combinatorics</options.files.directory>
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+        <os>all</os>
+        <docdate>${maven.build.timestamp}</docdate>
+        <!-- The url prefix the site is published under, e.g. /quarkus-workshops/super-heroes, with
+             no trailing slash. It has to be baked into the generated html, because imagesdir and
+             assetsdir are urls rather than filesystem paths and the pages that use them sit at
+             several different depths. Empty by default, which is right for quarkus:dev and for
+             the test-phase tests; build.yml passes the published prefix. -->
+        <docs.site-path/>
+        <!-- The documentation tests are failsafe ITs, because they assert against the generated
+             site and so have to run after quarkus:run has produced it. Skipping them by default
+             would mean `mvn verify` silently tests nothing. -->
+        <skipITs>false</skipITs>
+        <roq.version>2.2.0</roq.version>
     </properties>
 
-    <!-- These are here so dependabot manages them -->
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>${quarkus.platform.group-id}</groupId>
+                <artifactId>${quarkus.platform.artifact-id}</artifactId>
+                <version>${quarkus.platform.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <!-- Managed, not depended on: these are extensions the docs tell the reader to add to
+                 their own projects, so they must not join the docs application, but dependabot
+                 still has to see them to keep {quarkus-pact-version} and
+                 {quarkus-langchain4j-version} in step with super-heroes/rest-fights and
+                 super-heroes/rest-narration -->
+            <dependency>
+                <groupId>io.quarkiverse.pact</groupId>
+                <artifactId>quarkus-pact-consumer</artifactId>
+                <version>${quarkus.pact.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.quarkiverse.langchain4j</groupId>
+                <artifactId>quarkus-langchain4j-bom</artifactId>
+                <version>${quarkus-langchain4j.version}</version>
+                <type>pom</type>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
     <dependencies>
         <!-- Yes, depending on a plugin is a bit unusual; it's so dependabot can manage it without affecting the docs build -->
         <dependency>
@@ -78,10 +105,13 @@ The default build will take around 10m.
         </dependency>
         <!-- Normal dependencies we want dependabot to apply updates to -->
         <dependency>
-            <groupId>${quarkus.platform.group-id}</groupId>
-            <artifactId>${quarkus.platform.artifact-id}</artifactId>
-            <version>${quarkus.platform.version}</version>
-            <type>pom</type>
+            <groupId>io.quarkiverse.roq</groupId>
+            <artifactId>quarkus-roq</artifactId>
+            <version>${roq.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-arc</artifactId>
         </dependency>
         <dependency>
             <groupId>io.quarkiverse.langchain4j</groupId>
@@ -90,14 +120,26 @@ The default build will take around 10m.
             <type>pom</type>
         </dependency>
         <dependency>
-            <groupId>io.quarkiverse.pact</groupId>
-            <artifactId>quarkus-pact-consumer</artifactId>
-            <version>${quarkus.pact.version}</version>
+            <groupId>io.quarkiverse.roq</groupId>
+            <artifactId>quarkus-roq-plugin-asciidoc-jruby</artifactId>
+            <version>${roq.version}</version>
         </dependency>
         <dependency>
-            <groupId>io.quarkiverse.pact</groupId>
-            <artifactId>quarkus-pact-provider</artifactId>
-            <version>${quarkus.pact.version}</version>
+            <groupId>org.asciidoctor</groupId>
+            <artifactId>asciidoctorj-diagram-plantuml</artifactId>
+            <version>${version.asciidoctorj.diagram.plantuml}</version>
+        </dependency>
+        <!-- Playwright for documentation testing -->
+        <dependency>
+            <groupId>com.microsoft.playwright</groupId>
+            <artifactId>playwright</artifactId>
+            <version>${version.playwright}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-junit</artifactId>
+            <scope>test</scope>
         </dependency>
         <!-- JSON parsing for test config -->
         <dependency>
@@ -287,28 +329,82 @@ The default build will take around 10m.
                             <goal>run</goal>
                         </goals>
                         <configuration>
-                            <script>src/resource-generation/qrcode.java</script>
-                            <args>
-                                <arg>${base.url}quarkus-workshops/super-heroes/</arg>
-                                <arg>src/docs/asciidoc/images/qrcode.png</arg>
-                            </args>
+                            <!-- Booting the built application is what makes the Roq generator write
+                                 the site to target/roq. The failsafe ITs that follow assert against
+                                 it. -->
+                            <systemProperties>
+                                <site.content-dir>target/content</site.content-dir>
+                                <!-- The prefix the published site is served under; it ends up in
+                                     the imagesdir and assetsdir urls of every page written here. -->
+                                <docs.site-path>${docs.site-path}</docs.site-path>
+                            </systemProperties>
+                            <additionalSystemProperties>
+                                skipTests=true
+                            </additionalSystemProperties>
                         </configuration>
                     </execution>
                 </executions>
             </plugin>
+            <!-- Cache the roq output for variant iterations -->
             <plugin>
-                <groupId>org.asciidoctor</groupId>
-                <artifactId>asciidoctor-maven-plugin</artifactId>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-antrun-plugin</artifactId>
+                <version>3.1.0</version>
                 <executions>
                     <execution>
-                        <id>output-html-default</id>
-                        <phase>generate-resources</phase>
+                        <id>cache-roq-output</id>
+                        <phase>process-sources</phase>
                         <goals>
-                            <goal>process-asciidoc</goal>
+                            <goal>run</goal>
                         </goals>
                         <configuration>
-                            <outputDirectory>
-                                ${project.build.directory}/generated-asciidoc/
+                            <target>
+                                <replace token="include::" value="include::../../"
+                                         dir="${project.build.directory}/content/variants/">
+                                    <include name="**/*adoc"/>
+                                </replace>
+                                <replace token="include::../../options.adoc" value="include::options.adoc"
+                                         dir="${project.build.directory}/content/variants/">
+                                    <include name="**/*adoc"/>
+                                </replace>
+                            </target>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <phase>compile</phase>
+                        <configuration>
+                            <target>
+                                <mkdir dir="${project.build.directory}/content/variants"/>
+                            </target>
+                        </configuration>
+                        <goals>
+                            <goal>run</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <artifactId>maven-resources-plugin</artifactId>
+                <version>2.6</version>
+                <configuration>
+                    <!-- Filter on @...@ only. The filtered application.properties is full of
+                         ${...} Quarkus config expressions that have to reach the runtime intact,
+                         and the default ${...} delimiter would eat them. -->
+                    <useDefaultDelimiters>false</useDefaultDelimiters>
+                    <delimiters>
+                        <delimiter>@</delimiter>
+                    </delimiters>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>copy-content</id>
+                        <phase>initialize</phase>
+                        <goals>
+                            <goal>copy-resources</goal>
+                        </goals>
+                        <configuration>
+                            <!-- The directory should already exist -->
+                            <outputDirectory>${project.build.directory}/content/
                             </outputDirectory>
                             <resources>
                                 <resource>
@@ -339,9 +435,10 @@ The default build will take around 10m.
                 <version>0.5.1</version>
                 <executions>
                     <execution>
-                        <phase>package</phase>
+                        <id>generate-qrcode</id>
+                        <phase>generate-resources</phase>
                         <goals>
-                            <goal>iterator</goal>
+                            <goal>run</goal>
                         </goals>
                         <configuration>
                             <folder>${options.files.directory}</folder>
@@ -395,26 +492,37 @@ The default build will take around 10m.
             </plugin>
         </plugins>
     </build>
+
     <profiles>
         <profile>
-            <id>env-undefined</id>
+            <id>quick-build</id>
             <activation>
                 <property>
-                    <name>!env.BASE_URL</name>
+                    <name>!full</name>
                 </property>
             </activation>
-            <properties>
-                <base.url>http://quarkus.io/</base.url>
-                <github.raw>https://raw.githubusercontent.com/quarkusio/quarkus-workshops/main/quarkus-workshop-super-heroes</github.raw>
-                <github.repo>http://github.com/quarkusio/quarkus-workshops</github.repo>
-            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-antrun-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>restore-cached-roq-output</id>
+                                <phase>none</phase>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
         </profile>
-        <!-- If an os is passed through as a system property, just use that instead of iterating over them all -->
         <profile>
-            <id>specified-os</id>
+            <!-- Allows running tests without running a full roq build, which would be slow
+            Annoyingly, it seems there's no way to say run just this phase, we have to manually exclude everything else -->
+            <id>tests-only</id>
             <activation>
                 <property>
-                    <name>os</name>
+                    <name>testy</name>
                 </property>
             </activation>
             <build>
@@ -448,6 +556,34 @@ The default build will take around 10m.
                     </plugin>
                 </plugins>
             </build>
+        </profile>
+        <profile>
+            <id>env-defaults</id>
+            <activation>
+                <property>
+                    <name>!env.GITHUB_SERVER_URL</name>
+                </property>
+            </activation>
+            <properties>
+                <!-- Fallback values when environment variables are not set (local dev, older CI) -->
+                <env.GITHUB_SERVER_URL>https://github.com</env.GITHUB_SERVER_URL>
+                <env.GITHUB_REPOSITORY>quarkusio/quarkus-workshops</env.GITHUB_REPOSITORY>
+                <env.GITHUB_REF>main</env.GITHUB_REF>
+                <env.BASE_URL>https://quarkusio.github.io/</env.BASE_URL>
+            </properties>
+        </profile>
+        <profile>
+            <id>native</id>
+            <activation>
+                <property>
+                    <name>native</name>
+                </property>
+            </activation>
+            <properties>
+                <quarkus.package.jar.enabled>false</quarkus.package.jar.enabled>
+                <skipITs>false</skipITs>
+                <quarkus.native.enabled>true</quarkus.native.enabled>
+            </properties>
         </profile>
     </profiles>
 </project>

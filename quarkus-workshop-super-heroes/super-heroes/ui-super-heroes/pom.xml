@@ -24,16 +24,16 @@
     <version>1.0.0-SNAPSHOT</version>
     <name>Quarkus Workshop :: Super-Heroes :: Super Heroes UI</name>
     <properties>
-        <compiler-plugin.version>3.16.0</compiler-plugin.version>
-        <maven.compiler.release>26</maven.compiler.release>
+        <compiler-plugin.version>3.15.0</compiler-plugin.version>
+        <maven.compiler.release>17</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <quarkus.platform.artifact-id>quarkus-bom</quarkus.platform.artifact-id>
         <quarkus.platform.group-id>io.quarkus</quarkus.platform.group-id>
-        <quarkus.platform.version>4.0.2</quarkus.platform.version>
-        <quinoa.version>4.0.1</quinoa.version>
+        <quarkus.platform.version>3.40.1</quarkus.platform.version>
+        <quinoa.version>2.7.2</quinoa.version>
         <skipITs>true</skipITs>
-        <surefire-plugin.version>3.6.0</surefire-plugin.version>
+        <surefire-plugin.version>3.5.4</surefire-plugin.version>
     </properties>
     <dependencyManagement>
         <dependencies>
@@ -80,6 +80,10 @@
             <version>${quinoa.version}</version>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-container-image-docker</artifactId>
+        </dependency>
     </dependencies>
     <build>
         <plugins>
@@ -115,6 +119,7 @@
                         <java.util.logging.manager>org.jboss.logmanager.LogManager</java.util.logging.manager>
                         <maven.home>${maven.home}</maven.home>
                     </systemPropertyVariables>
+                    <argLine>@{argLine}</argLine>
                 </configuration>
             </plugin>
             <plugin>
@@ -135,6 +140,9 @@
                         </configuration>
                     </execution>
                 </executions>
+                <configuration>
+                    <argLine>@{argLine}</argLine>
+                </configuration>
             </plugin>
         </plugins>
     </build>
@@ -148,10 +156,7 @@
             </activation>
             <properties>
                 <skipITs>false</skipITs>
-                <quarkus.native.enabled>true</quarkus.native.enabled>
-                <!-- The native builder images (Mandrel/GraalVM) only support up to JDK 25 -->
-                <maven.compiler.release>25</maven.compiler.release>
-                <quarkus.package.jar.enabled>false</quarkus.package.jar.enabled>
+                <quarkus.package.type>native</quarkus.package.type>
             </properties>
         </profile>
     </profiles>
