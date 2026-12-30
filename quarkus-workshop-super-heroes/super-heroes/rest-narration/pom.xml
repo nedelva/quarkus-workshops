@@ -24,16 +24,17 @@
   <name>Quarkus Workshop :: Super-Heroes :: Narration Microservice</name>
 
   <properties>
-    <compiler-plugin.version>3.16.0</compiler-plugin.version>
-    <maven.compiler.release>26</maven.compiler.release>
+    <compiler-plugin.version>3.15.0</compiler-plugin.version>
+    <maven.compiler.release>17</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
     <quarkus.platform.artifact-id>quarkus-bom</quarkus.platform.artifact-id>
     <quarkus.platform.group-id>io.quarkus</quarkus.platform.group-id>
-    <quarkus.platform.version>4.0.2</quarkus.platform.version>
-    <semantic-kernel.version>0.2.11-alpha</semantic-kernel.version>
+    <quarkus.platform.version>3.40.1</quarkus.platform.version>
+
+    <quarkus-langchain4j.version>1.9.2</quarkus-langchain4j.version>
     <skipITs>true</skipITs>
-    <surefire-plugin.version>3.6.0</surefire-plugin.version>
+    <surefire-plugin.version>3.5.4</surefire-plugin.version>
   </properties>
   <dependencyManagement>
     <dependencies>
@@ -45,9 +46,9 @@
         <scope>import</scope>
       </dependency>
       <dependency>
-        <groupId>com.microsoft.semantic-kernel</groupId>
-        <artifactId>semantickernel-bom</artifactId>
-        <version>${semantic-kernel.version}</version>
+        <groupId>io.quarkiverse.langchain4j</groupId>
+        <artifactId>quarkus-langchain4j-bom</artifactId>
+        <version>${quarkus-langchain4j.version}</version>
         <type>pom</type>
         <scope>import</scope>
       </dependency>
@@ -55,16 +56,8 @@
   </dependencyManagement>
   <dependencies>
     <dependency>
-      <groupId>com.microsoft.semantic-kernel</groupId>
-      <artifactId>semantickernel-core</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>com.microsoft.semantic-kernel</groupId>
-      <artifactId>semantickernel-settings-loader</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>com.microsoft.semantic-kernel</groupId>
-      <artifactId>semantickernel-connectors-ai-openai</artifactId>
+      <groupId>io.quarkiverse.langchain4j</groupId>
+      <artifactId>quarkus-langchain4j-openai</artifactId>
     </dependency>
     <dependency>
       <groupId>io.quarkus</groupId>
@@ -96,6 +89,10 @@
       <groupId>io.quarkus</groupId>
       <artifactId>quarkus-junit-mockito</artifactId>
       <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-container-image-docker</artifactId>
     </dependency>
   </dependencies>
   <build>
@@ -138,6 +135,7 @@
             <java.util.logging.manager>org.jboss.logmanager.LogManager</java.util.logging.manager>
             <maven.home>${maven.home}</maven.home>
           </systemPropertyVariables>
+          <argLine>@{argLine}</argLine>
         </configuration>
       </plugin>
       <plugin>
@@ -158,6 +156,9 @@
             </configuration>
           </execution>
         </executions>
+        <configuration>
+          <argLine>@{argLine}</argLine>
+        </configuration>
       </plugin>
     </plugins>
   </build>
@@ -171,10 +172,7 @@
       </activation>
       <properties>
         <skipITs>false</skipITs>
-        <quarkus.native.enabled>true</quarkus.native.enabled>
-        <!-- The native builder images (Mandrel/GraalVM) only support up to JDK 25 -->
-        <maven.compiler.release>25</maven.compiler.release>
-        <quarkus.package.jar.enabled>false</quarkus.package.jar.enabled>
+        <quarkus.package.type>native</quarkus.package.type>
       </properties>
     </profile>
   </profiles>
