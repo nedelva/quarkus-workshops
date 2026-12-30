@@ -52,6 +52,10 @@ jobs:
         run: mvn -B clean install --file quarkus-workshop-super-heroes/pom.xml -Pnative -Dquarkus.native.container-build=true -DskipITs -pl '!:rest-narration,!:extension-version'
   docs:
     runs-on: ubuntu-latest
+    env:
+      # AsciidoctorJ processes hundreds of variants in this single Maven JVM.
+      # Keep native/JVM headroom in the 7 GB runner by limiting the heap to 6 GB.
+      MAVEN_OPTS: "-Xmx6g -XX:+UseG1GC -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=${{ github.workspace }}/heapdump.hprof"
     strategy:
       matrix:
         os: [ "all","linux","mac","windows" ]
@@ -70,6 +74,14 @@ jobs:
           export BASE_URL=`curl -Ls -o /dev/null -w %{url_effective} -I ${GITHUB_REPOSITORY_OWNER}.github.io`
           cd quarkus-workshop-super-heroes/docs
           mvn -B package -Dos=${{ matrix.os }}
+      - name: Upload heap dump
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.os }}-heap-dump
+          path: heapdump.hprof
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Publishing fragment
         uses: actions/upload-artifact@v7
         with:
