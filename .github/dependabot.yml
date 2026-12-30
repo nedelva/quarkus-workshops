@@ -12,6 +12,7 @@ updates:
     pull-request-branch-name:
       separator: "_"
   - package-ecosystem: "npm"
+    directory: "/quarkus-workshop-super-heroes/super-heroes/ui-super-heroes/src/main/webui"
     schedule:
       interval: "weekly"
     cooldown:

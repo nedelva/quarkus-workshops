@@ -32,17 +32,19 @@ env:
   # copy on the default branch and a change to it in a pull request has no effect on that pull
   # request's own preview.
   SITE_PATH: ${{ github.event_name == 'pull_request' && '/super-heroes' || '/quarkus-workshops/super-heroes' }}
+  # Shared by every job that sets up a JDK, so the Maven builds always test the same one.
+  JAVA_VERSION: 26
 
 jobs:
   build_java:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Install JDK 21
+      - name: Install JDK ${{ env.JAVA_VERSION }}
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 21
+          java-version: ${{ env.JAVA_VERSION }}
           cache: maven
       - name: Microservices build with Maven
         run: mvn -B install --file quarkus-workshop-super-heroes/pom.xml
@@ -60,7 +62,9 @@ jobs:
           path: '**/target/surefire-reports/TEST-*.xml'
           retention-days: 7
       - name: Native build with Maven
-        run: mvn -B install --file quarkus-workshop-super-heroes/pom.xml -Pnative -Dquarkus.native.container-build=true -DskipITs -pl '!:rest-narration,!:extension-version'
+        # clean: the native profile compiles for JDK 25 (the newest the native builders support),
+        # so the JDK 26 classes left by the previous step must not be reused
+        run: mvn -B clean install --file quarkus-workshop-super-heroes/pom.xml -Pnative -Dquarkus.native.container-build=true -DskipITs -pl '!:rest-narration,!:extension-version'
   docs:
     runs-on: ubuntu-latest
     strategy:
@@ -68,11 +72,11 @@ jobs:
         os: [ "all","linux","mac","windows" ]
     steps:
       - uses: actions/checkout@v7
-      - name: Install JDK 21
+      - name: Install JDK ${{ env.JAVA_VERSION }}
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 21
+          java-version: ${{ env.JAVA_VERSION }}
           cache: maven
       - name: Site generation prep
         run: |
@@ -151,11 +155,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Install JDK 21
+      - name: Install JDK ${{ env.JAVA_VERSION }}
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 21
+          java-version: ${{ env.JAVA_VERSION }}
           cache: maven
       - name: Download assembled site
         uses: actions/download-artifact@v8
