@@ -114,7 +114,7 @@ ifndef::use-locked-down[]
 If you don't have Node installed, Quinoa will install it during the start process (under the `.quinoa` directory).
 
 ----
-INFO  [com.git.eir.mav.plu.fro.lib.NodeInstaller] (build-40) Installing node version v16.16.0
+INFO  [com.git.eir.mav.plu.fro.lib.NodeInstaller] (build-40) Installing node version v24.24.0
 INFO  [com.git.eir.mav.plu.fro.lib.NodeInstaller] (build-40) Extracting NPM
 INFO  [com.git.eir.mav.plu.fro.lib.NodeInstaller] (build-40) Installed node locally.
 ----
