@@ -158,6 +158,21 @@ jobs:
           [ -d target/roq/mac/variants ] && cp -r target/roq/mac/variants/* target/site/super-heroes/variants || true
           [ -d target/roq/windows/variants ] && cp -r target/roq/windows/variants/* target/site/super-heroes/variants || true
 
+          # The site lives in super-heroes/, so the root of the deployment would otherwise be a 404.
+          # A relative redirect works both on github pages and at the root of the surge preview.
+          cat > target/site/index.html <<'EOF'
+          <!DOCTYPE html>
+          <html>
+              <head>
+                  <meta http-equiv="refresh" content="0; url=super-heroes/index.html"/>
+                  <link rel="canonical" href="super-heroes/index.html"/>
+              </head>
+              <body>
+                  <p><a href="super-heroes/index.html">Redirect</a></p>
+              </body>
+          </html>
+          EOF
+
       - name: Publishing directory for PR preview
         uses: actions/upload-artifact@v7
         with:
