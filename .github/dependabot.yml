@@ -11,12 +11,51 @@ updates:
       - "version-upgrade"
     pull-request-branch-name:
       separator: "_"
+    # A dependency goes to the first group it matches; anything matching none (and every major
+    # update) still gets a pull request of its own.
+    groups:
+      # Quarkus and its Quarkiverse extensions are released against each other, so they are only
+      # buildable together. Majors stay separate: the docs site (Roq) lags the apps by a major.
+      quarkus:
+        patterns:
+          - "io.quarkus:*"
+          - "io.quarkus.platform:*"
+          - "io.quarkiverse*"
+        update-types:
+          - minor
+          - patch
+      # Build plugins, most of them in docs/pom.xml: one pull request instead of one per plugin,
+      # all of which would conflict with each other in that file.
+      maven-plugins:
+        patterns:
+          - "org.apache.maven.plugins:*"
+          - "org.apache.maven:apache-maven"
+          - "io.smallrye:jandex-maven-plugin"
+          - "dev.jbang:jbang-maven-plugin"
+        update-types:
+          - minor
+          - patch
   - package-ecosystem: "npm"
     directory: "/quarkus-workshop-super-heroes/super-heroes/ui-super-heroes/src/main/webui"
     schedule:
       interval: "weekly"
     cooldown:
       default-days: 7
+    groups:
+      # react and react-dom must have the same version, and the Testing Library packages declare
+      # peer ranges on react, react-dom and each other, so a major of any of them alone cannot
+      # install (npm ci fails with ERESOLVE). Majors included on purpose.
+      react:
+        patterns:
+          - "react"
+          - "react-dom"
+          - "@testing-library/*"
+          - "@types/react"
+          - "@types/react-dom"
+      # The icon packages and react-fontawesome are versioned against fontawesome-svg-core.
+      fontawesome:
+        patterns:
+          - "@fortawesome/*"
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
@@ -27,3 +66,7 @@ updates:
       - infra
     pull-request-branch-name:
       separator: "_"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
