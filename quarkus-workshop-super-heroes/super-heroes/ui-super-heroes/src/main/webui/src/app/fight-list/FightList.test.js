@@ -2,7 +2,7 @@ import React from "react"
 import {render, screen, within} from "@testing-library/react"
 import "@testing-library/jest-dom"
 import {FightList} from "./FightList"
-import {act} from "react-dom/test-utils"
+import {act} from "react"
 
 const fight = {
   fightDate: "2023-10-24T21:34:47.617598Z",
