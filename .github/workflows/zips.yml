@@ -18,6 +18,11 @@ env:
 jobs:
   build_java:
     runs-on: ubuntu-latest
+    env:
+      # Docker Hub credentials for the login step. Dependabot PRs only see Dependabot secrets, so DOCKER_NAME
+      # and DOCKERHUB_TOKEN have to be defined under Settings > Secrets > Actions and Settings > Secrets > Dependabot.
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKER_NAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
     concurrency: zip-generation
     steps:
       - uses: actions/checkout@v7
@@ -27,6 +32,15 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
           cache: maven
+      - name: Log in to Docker Hub
+        # Anonymous pulls share a per-IP rate limit with every other job on the runner, which makes
+        # the Dev Services containers (postgres, mongo, ...) fail with 429 Too Many Requests.
+        # Skipped when the secrets are missing (forks, or PRs from forks), so those builds still run.
+        if: env.DOCKERHUB_USERNAME != '' && env.DOCKERHUB_TOKEN != ''
+        uses: docker/login-action@v4
+        with:
+          username: ${{ env.DOCKERHUB_USERNAME }}
+          password: ${{ env.DOCKERHUB_TOKEN }}
       - name: Microservices build with Maven
         run: mvn -B install --file quarkus-workshop-super-heroes/pom.xml
       - name: Native build with Maven
