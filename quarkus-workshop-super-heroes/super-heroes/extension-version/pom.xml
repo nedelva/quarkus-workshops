@@ -13,7 +13,7 @@
   </modules>
   <properties>
     <compiler-plugin.version>3.16.0</compiler-plugin.version>
-    <failsafe-plugin.version>${surefire-plugin.version}</failsafe-plugin.version>
+    <failsafe-plugin.version>3.7.0</failsafe-plugin.version>
     <!-- 25, not 26: its runtime classes go into the native images of the apps using it, and the native builders only support JDK 25 -->
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
